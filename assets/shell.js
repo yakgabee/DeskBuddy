@@ -47,7 +47,7 @@
     armed = null;
     menu.querySelectorAll('[data-power]').forEach(b => {
       b.classList.remove('confirm');
-      b.textContent = { screen: 'Turn screen off', restart_app: 'Restart DeskBuddy', quit_app: 'Close DeskBuddy',
+      b.textContent = { screen: 'Turn screen off', restart_app: 'Restart DeskBuddy', quit_app: 'Close DeskBuddy', uninstall: 'Uninstall DeskBuddy',
         reboot: 'Restart Pi', shutdown: 'Shut down Pi', cancel: 'Cancel' }[b.dataset.power];
     });
   }
@@ -81,7 +81,14 @@
       menu.hidden = false;
       armed = act;
       b.classList.add('confirm');
-      b.textContent = act === 'reboot' ? 'Tap again to restart' : act === 'quit_app' ? 'Tap again to close' : 'Tap again to shut down';
+      b.textContent = act === 'reboot' ? 'Tap again to restart' : act === 'quit_app' ? 'Tap again to close'
+        : act === 'uninstall' ? 'Tap again to uninstall' : 'Tap again to shut down';
+      return;
+    }
+    if (act === 'uninstall') {                 // second tap: one last screen saying exactly what goes
+      closeMenu();
+      $('uninstall-confirm').hidden = false;
+      unOpenedAt = Date.now();
       return;
     }
     b.textContent = act === 'reboot' ? 'Restarting…' : act === 'quit_app' ? 'Closing…' : 'Shutting down…';
@@ -96,6 +103,27 @@
       setTimeout(() => t.classList.remove('show'), 4000);
     }
   });
+  // ---------- Uninstall: the final check ----------
+  let unOpenedAt = 0;
+  const unClose = () => { $('uninstall-confirm').hidden = true; $('un-yes').disabled = false; $('un-yes').textContent = 'Uninstall'; };
+  $('un-no').onclick = unClose;
+  $('uninstall-confirm').addEventListener('click', e => { if (e.target === $('uninstall-confirm')) unClose(); });
+  $('un-yes').onclick = async () => {
+    if (Date.now() - unOpenedAt < 600) return;  // ignore a stray second tap from the menu
+    $('un-yes').disabled = true;
+    $('un-yes').textContent = 'Uninstalling…';
+    try {
+      const r = await fetch('/api/power', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'uninstall' }) });
+      if (!r.ok) throw new Error();
+    } catch (err) {
+      unClose();
+      const t = $('toast');
+      t.textContent = 'Couldn\'t start the uninstall. Run ./uninstall.sh on the Pi instead.';
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 4000);
+    }
+  };
+
   // Any tap wakes the screen (and doesn't also press whatever is underneath).
   $('screen-off').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); $('screen-off').hidden = true; resetIdle(); });
 

@@ -612,3 +612,10 @@ html.dragging, html.dragging * { user-select: none; cursor: grabbing; }
 .logo-img img { position: absolute; inset: 0; width: 24px; height: 24px; object-fit: contain; padding: 2px; background: #fff; border-radius: 6px; opacity: 0; }
 .logo-img.ok img { opacity: 1; }
 .logo-img.ok svg { visibility: hidden; }
+
+/* Uninstall confirmation */
+.un-card { width: min(440px, 90vw); padding: 18px 16px 10px; gap: 8px; }
+.un-title { font-size: 19px; padding: 0 4px; }
+.un-text { font-size: 14px; color: var(--muted); padding: 0 4px; }
+.un-list { font-size: 14px; line-height: 1.45; padding: 0 4px 6px 22px; }
+.un-card .power-item:disabled { opacity: 0.7; }

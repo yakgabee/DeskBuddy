@@ -321,3 +321,17 @@ this was added, tap **Reconnect Spotify** in search once.)
 The power menu also has **Restart DeskBuddy** (one tap: restarts the dashboard and its
 server, handy if something gets stuck) and **Close DeskBuddy** (tap twice: closes the
 full-screen dashboard; start it again with `./kiosk.sh` or by restarting the Pi).
+
+## Uninstall
+
+Tap the power button, then **Uninstall DeskBuddy**, tap it again, and confirm with
+**Uninstall**. Or, on the Pi:
+
+```bash
+cd ~/DeskBuddy && ./uninstall.sh
+```
+
+It closes DeskBuddy, stops it starting with the Pi, turns screen blanking back on,
+removes the Apple TV pairing (`~/.pyatv.conf`) and deletes the DeskBuddy folder,
+including `local-settings.json` with your keys. Chromium, Python, Tailscale and your
+Chromium logins are left alone. A log is saved in `~/deskbuddy-uninstall.log`.

@@ -223,6 +223,22 @@
   </div>
 
   <!-- Power menu -->
+  <!-- Uninstall: the last check before removing DeskBuddy -->
+  <div class="power-menu" id="uninstall-confirm" role="dialog" aria-label="Uninstall DeskBuddy" hidden>
+    <div class="power-card un-card">
+      <b class="un-title">Uninstall DeskBuddy?</b>
+      <p class="un-text">This removes DeskBuddy from this Pi and can't be undone:</p>
+      <ul class="un-list">
+        <li>Closes it and stops it starting when the Pi turns on</li>
+        <li>Turns screen blanking back on</li>
+        <li>Removes the Apple TV pairing</li>
+        <li>Deletes the DeskBuddy folder, including your saved keys and passwords</li>
+      </ul>
+      <button class="power-item confirm" id="un-yes">Uninstall</button>
+      <button class="power-item muted" id="un-no">Cancel</button>
+    </div>
+  </div>
+
   <div class="power-menu" id="power-menu" hidden>
     <div class="power-card">
       <button class="power-item" data-power="screen">Turn screen off</button>
@@ -230,6 +246,7 @@
       <button class="power-item" data-power="quit_app">Close DeskBuddy</button>
       <button class="power-item" data-power="reboot">Restart Pi</button>
       <button class="power-item danger" data-power="shutdown">Shut down Pi</button>
+      <button class="power-item danger" data-power="uninstall">Uninstall DeskBuddy</button>
       <button class="power-item muted" data-power="cancel">Cancel</button>
     </div>
   </div>
