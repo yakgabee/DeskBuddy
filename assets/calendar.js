@@ -15,14 +15,63 @@
   const at = s => new Date(s);                       // "2026-11-12T09:00" = local time
   const dayKey = d => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
   const time = d => d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
-  function dayName(d) {
-    const today = new Date(), tomorrow = new Date(Date.now() + 864e5);
-    const date = d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
-    if (dayKey(d) === dayKey(today)) return `<b>Today</b> · ${date}`;
-    if (dayKey(d) === dayKey(tomorrow)) return `<b>Tomorrow</b> · ${date}`;
-    return `<b>${d.toLocaleDateString([], { weekday: 'long' })}</b> · ${d.toLocaleDateString([], { month: 'short', day: 'numeric' })}`;
+
+
+  // ---------- Two parts: a calendar grid (left) and the chosen day's events (right) ----------
+  let selected = null;   // dayKey of the day being shown (today by default)
+  const WEEKS = 3;       // this week and the next two (the calendar covers the next 14 days)
+
+  function onDay(e, d) {   // does the event happen on day d? (all-day and multi-day events too)
+    const start = new Date(d.getFullYear(), d.getMonth(), d.getDate()), end = new Date(start.getTime() + 864e5);
+    return at(e.start) < end && (e.allDay ? at(e.end) > start : at(e.end) > start || dayKey(at(e.start)) === dayKey(d));
   }
 
+  function grid(upcoming, now) {
+    const first = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay());   // Sunday
+    const days = Array.from({ length: WEEKS * 7 }, (_, i) => new Date(first.getFullYear(), first.getMonth(), first.getDate() + i));
+    const months = [...new Set(days.map(d => d.toLocaleDateString('en-US', { month: 'long' })))];
+    const head = `${months.join(' / ')} <span>${days[days.length - 1].getFullYear()}</span>`;
+    const cells = days.map(d => {
+      const key = dayKey(d), past = d < new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const evs = past ? [] : upcoming.filter(e => onDay(e, d));
+      const dots = evs.slice(0, 3).map(e => `<i style="background:${esc(e.color || '#fff')}"></i>`).join('') + (evs.length > 3 ? '<i class="more"></i>' : '');
+      return `<button class="cal-day ${key === dayKey(now) ? 'today' : ''} ${key === selected ? 'sel' : ''} ${past ? 'past' : ''} ${evs.length ? 'has' : ''}"
+        data-day="${key}" data-date="${d.toISOString()}" ${past ? 'disabled' : ''}>
+        <span class="num">${d.getDate()}</span><span class="dots">${dots}</span></button>`;
+    }).join('');
+    return `<div class="card cal-grid">
+      <div class="cal-month">${head}</div>
+      <div class="cal-week">${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(w => `<span>${w}</span>`).join('')}</div>
+      <div class="cal-days">${cells}</div>
+    </div>`;
+  }
+
+  function dayList(upcoming, now) {
+    const day = selectedDate || now;
+    const evs = upcoming.filter(e => onDay(e, day));
+    const title = dayKey(day) === dayKey(now) ? 'Today'
+      : dayKey(day) === dayKey(new Date(Date.now() + 864e5)) ? 'Tomorrow'
+      : day.toLocaleDateString('en-US', { weekday: 'long' });
+    const items = evs.map(e => {
+      const s = at(e.start), en = at(e.end), live = !e.allDay && s <= now && en > now;
+      const when = e.allDay ? 'All day' : `${time(s)} – ${time(en)}`;
+      return `<div class="cal-ev ${live ? 'now' : ''}" style="--ev-color:${esc(e.color || '#ffffff')}">
+        <span class="cal-ev-bar"></span>
+        <span class="cal-ev-main">
+          <b>${esc(e.title)}</b>
+          <small>${esc(when)}${e.location ? ` · ${esc(e.location)}` : ''}</small>
+        </span>
+        ${live ? '<span class="cal-now">Now</span>' : `<span class="cal-ev-cal">${esc(e.calendar || '')}</span>`}
+      </div>`;
+    }).join('');
+    return `<div class="cal-dayview">
+      <div class="cal-dayhead"><b>${title}</b><span>${day.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}</span>
+        <em>${evs.length ? `${evs.length} event${evs.length === 1 ? '' : 's'}` : ''}</em></div>
+      <div class="cal-evs">${items || '<p class="cal-free">Nothing planned.</p>'}</div>
+    </div>`;
+  }
+
+  let selectedDate = null;
   function render() {
     const now = new Date();
     if (error) {
@@ -32,30 +81,12 @@
       announce(null);
       return;
     }
+    if (!selected || (selectedDate && selectedDate < new Date(now.getFullYear(), now.getMonth(), now.getDate()))) {
+      selected = dayKey(now); selectedDate = null;           // back to today (also after midnight)
+    }
     const upcoming = events.filter(e => e.allDay ? at(e.end) > now || dayKey(at(e.start)) === dayKey(now) : at(e.end) > now);
-    const days = [];
-    upcoming.forEach(e => {
-      const k = dayKey(at(e.start));
-      let day = days.find(x => x.key === k);
-      if (!day) days.push(day = { key: k, date: at(e.start), items: [] });
-      day.items.push(e);
-    });
-    $('agenda').innerHTML = days.length ? days.map(day => `
-      <div>
-        <div class="day-head">${dayName(day.date)}</div>
-        <div class="card day-card">${day.items.map(e => {
-          const s = at(e.start), en = at(e.end), live = !e.allDay && s <= now && en > now;
-          return `<div class="ev ${live ? 'now' : ''}" style="--ev-color:${esc(e.color || '#ffffff')}">
-            <div class="ev-time">${e.allDay ? '<b>All day</b>' : `<b>${live ? 'Now' : time(s)}</b>${time(en)}`}</div>
-            <div class="ev-bar"></div>
-            <div style="min-width:0">
-              <div class="ev-title">${esc(e.title)}</div>
-              <div class="ev-sub">${esc([e.location, e.calendar].filter(Boolean).join(' · '))}</div>
-            </div>
-          </div>`;
-        }).join('')}</div>
-      </div>`).join('') : '<p class="ts-empty card">Nothing coming up in the next two weeks.</p>';
-    const todayLeft = upcoming.filter(e => dayKey(at(e.start)) === dayKey(now)).length;
+    $('agenda').innerHTML = `<div class="cal-layout">${grid(upcoming, now)}${dayList(upcoming, now)}</div>`;
+    const todayLeft = upcoming.filter(e => onDay(e, now)).length;
     $('tab-calendar').textContent = todayLeft || '';
     $('cal-meta').textContent = todayLeft ? `${todayLeft} today` : 'Nothing else today';
     // Next thing for the home screen: what's on now, or the next timed event today/tomorrow.
@@ -67,6 +98,16 @@
         : dayKey(at(next.start)) === dayKey(now) ? time(at(next.start)) : `Tomorrow ${time(at(next.start))}`,
     } : null);
   }
+
+  $('agenda').addEventListener('click', e => {
+    const b = e.target.closest('.cal-day');
+    if (!b || b.disabled) return;
+    selected = b.dataset.day;
+    selectedDate = new Date(b.dataset.date);
+    render();
+  });
+  // Coming back to the tab starts on today again.
+  window.addEventListener('deskbuddy:tab', e => { if (e.detail === 'calendar') { selected = null; selectedDate = null; render(); } });
 
   let announced = '';
   function announce(info) {
